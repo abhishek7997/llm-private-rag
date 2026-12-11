@@ -179,9 +179,9 @@ def split_block(block: str, budget: int) -> list[str]:
 
 
 def chunk_file(path: Path, docs_dir: Path, repo_root: Path, max_tokens: int) -> tuple[str, list[Chunk]]:
-    raw = path.read_bytes()
     source_path = path.relative_to(docs_dir).as_posix()
-    lines = clean(raw.decode("utf-8").replace("\r\n", "\n"), docs_dir.parent, repo_root)
+    lines = clean(path.read_text(encoding="utf-8"), docs_dir.parent, repo_root)
+    content_hash = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
 
     chunks: list[Chunk] = []
     for heading_path, anchor, blocks in split_sections(lines):
@@ -190,7 +190,7 @@ def chunk_file(path: Path, docs_dir: Path, repo_root: Path, max_tokens: int) -> 
         for text in pack(pieces, budget, "\n\n"):
             chunks.append(Chunk(source_path, heading_path, anchor, len(chunks), text))
 
-    return hashlib.sha256(raw).hexdigest(), chunks
+    return content_hash, chunks
 
 
 def is_excluded(relative_path: str, exclude: list[str]) -> bool:
