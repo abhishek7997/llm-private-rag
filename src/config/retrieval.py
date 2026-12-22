@@ -11,6 +11,8 @@ class RetrievalConfig(BaseSettings):
     RETRIEVAL_MODE: Literal["vector", "hybrid"] = "hybrid"
     RETRIEVAL_CANDIDATES: int = Field(default=20, gt=0, le=100)
     RETRIEVAL_RRF_K: int = Field(default=60, gt=0)
+    RERANKER_MODEL: str = "BAAI/bge-reranker-base"
+    RETRIEVAL_RERANK: bool = False
 
     model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8', extra='ignore')
 
