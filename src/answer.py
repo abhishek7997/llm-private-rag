@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import sys
+import time
 from collections.abc import AsyncIterator
 from functools import lru_cache
 
@@ -60,24 +61,39 @@ def citations(documents: list[Document]) -> list[dict]:
 
 
 async def answer_events(question: str) -> AsyncIterator[tuple[str, object]]:
-    documents = await get_retriever().ainvoke(question)
-    yield "sources", citations(documents)
+    start = time.perf_counter()
+    documents, answer, retrieval_ms, ttft_ms, errored, answered = [], "", None, None, False, False
 
-    if not documents:
-        yield "token", NO_ANSWER
-        yield "done", {"answered": False}
-        return
-
-    answer = ""
     try:
+        documents = await get_retriever().ainvoke(question)
+        retrieval_ms = round((time.perf_counter() - start) * 1000)
+        yield "sources", citations(documents)
+
+        if not documents:
+            answer = NO_ANSWER
+            yield "token", NO_ANSWER
+            yield "done", {"answered": False}
+            return
+
         async for text in get_chain().astream({"sources": format_sources(documents), "question": question}):
+            if ttft_ms is None:
+                ttft_ms = round((time.perf_counter() - start) * 1000)
             answer += text
             yield "token", text
     except openai.APIError as error:
+        errored = True
         logger.error("LLM request failed: %s", error)
         yield "error", {"message": "The language model is unavailable. Try again later."}
         return
-    yield "done", {"answered": not answer.strip().startswith("I don't know")}
+    finally:
+        answered = not errored and bool(answer.strip()) and not answer.strip().startswith("I don't know")
+        total_ms = round((time.perf_counter() - start) * 1000)
+        logger.info(
+            "ask retrieval_ms=%s ttft_ms=%s total_ms=%s sources=%d answered=%s errored=%s answer_chars=%d",
+            retrieval_ms, ttft_ms, total_ms, len(documents), answered, errored, len(answer),
+        )
+
+    yield "done", {"answered": answered}
 
 
 def to_sse(event: str, data: object) -> str:
