@@ -10,6 +10,7 @@ from config.retrieval import get_settings as retrieval_settings
 from embedder import get_model
 from health import check_postgres, check_llm
 from ingest import create_job, fail_interrupted_jobs, get_job, run_job
+from db import get_pool
 import asyncio
 import logging
 import psycopg
@@ -23,6 +24,7 @@ async def lifespan(app: FastAPI):
     llm_settings()
     chunker_settings()
     retrieval_settings()
+    await asyncio.to_thread(get_pool().wait)
     await asyncio.to_thread(get_model)
     try:
         interrupted = await fail_interrupted_jobs()
@@ -31,6 +33,8 @@ async def lifespan(app: FastAPI):
     except psycopg.Error:
         logger.exception("Could not clean up interrupted ingestion jobs")
     yield
+
+    get_pool().close()
 
 app = FastAPI(lifespan=lifespan)
 

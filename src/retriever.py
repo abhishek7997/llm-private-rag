@@ -1,14 +1,12 @@
 import asyncio
 
 from collections import defaultdict
-import psycopg
 from langchain_core.callbacks import AsyncCallbackManagerForRetrieverRun, CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
-from pgvector.psycopg import register_vector
 
-from config.database import connection_config
 from config.retrieval import get_settings as retrieval_settings
+from db import get_pool
 from embedder import embed_query
 from reranker import rerank
 
@@ -94,14 +92,13 @@ def get_retriever() -> DocsRetriever:
 
 
 def keyword_search(question: str, limit: int) -> list[tuple]:
-    with psycopg.connect(**connection_config) as conn:
+    with get_pool().connection() as conn:
         return conn.execute(KEYWORD_SQL, {"q": question, "limit": limit}).fetchall()
 
 
 def vector_search(question: str, limit: int) -> list[tuple]:
     embedding = embed_query(question)
-    with psycopg.connect(**connection_config) as conn:
-        register_vector(conn)
+    with get_pool().connection() as conn:
         return conn.execute(VECTOR_SQL, {"embedding": embedding, "limit": limit}).fetchall()
 
 
