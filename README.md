@@ -2,7 +2,7 @@
 
 Self-hosted retrieval-augmented generation (RAG) service for engineering documentation. Answers are grounded in the docs, cite the exact sections they come from, and stream token by token. The LLM, embedding model and database all run inside your own infrastructure, so no document or question is sent to a third-party API.
 
-![Demo](assets/demo.gif)
+![Demo](assets/llm-private-rag-demo-compressed.gif)
 
 ## Highlights
 
